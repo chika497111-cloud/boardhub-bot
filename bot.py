@@ -6,7 +6,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 
 from config import BOT_TOKEN
 from database import init_db
-from handlers import start, create_ad, moderation
+from handlers import start, create_ad, moderation, setup
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,6 +20,7 @@ async def main():
     bot = Bot(token=BOT_TOKEN)
     dp = Dispatcher(storage=MemoryStorage())
 
+    dp.include_router(setup.router)
     dp.include_router(start.router)
     dp.include_router(create_ad.router)
     dp.include_router(moderation.router)

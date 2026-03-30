@@ -40,8 +40,8 @@ def categories_kb(ad_type: str) -> InlineKeyboardMarkup:
 def media_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="\u2705 Готово", callback_data="media:done"),
-            InlineKeyboardButton(text="\u23e9 Пропустить", callback_data="media:skip"),
+            InlineKeyboardButton(text="✅ Готово", callback_data="media:done"),
+            InlineKeyboardButton(text="⏩ Пропустить", callback_data="media:skip"),
         ],
     ])
 
@@ -49,8 +49,8 @@ def media_kb() -> InlineKeyboardMarkup:
 def media_cancel_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="\u2705 Готово", callback_data="media:done"),
-            InlineKeyboardButton(text="\u274c Убрать последнее", callback_data="media:undo"),
+            InlineKeyboardButton(text="✅ Готово", callback_data="media:done"),
+            InlineKeyboardButton(text="❌ Убрать последнее", callback_data="media:undo"),
         ],
     ])
 
@@ -58,32 +58,46 @@ def media_cancel_kb() -> InlineKeyboardMarkup:
 def confirm_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="\u2705 Разместить", callback_data="ad:confirm"),
-            InlineKeyboardButton(text="\u274c Отменить", callback_data="ad:cancel"),
+            InlineKeyboardButton(text="✅ Разместить", callback_data="ad:confirm"),
+            InlineKeyboardButton(text="❌ Отменить", callback_data="ad:cancel"),
         ],
     ])
 
 
 def rules_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="\u2705 Согласен, разместить", callback_data="ad:accept_rules")],
-        [InlineKeyboardButton(text="\u274c Отменить", callback_data="ad:cancel")],
+        [InlineKeyboardButton(text="✅ Согласен, разместить", callback_data="ad:accept_rules")],
+        [InlineKeyboardButton(text="❌ Отменить", callback_data="ad:cancel")],
     ])
 
 
 def post_button_kb(bot_username: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text="\ud83d\udcdd Разместить объявление",
+            text="📝 Разместить объявление",
             url=f"https://t.me/{bot_username}?start=new",
         )],
     ])
 
 
-def admin_post_kb(ad_id: int) -> InlineKeyboardMarkup:
+def moderation_kb(ad_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="\u274c Удалить", callback_data=f"adm:delete:{ad_id}"),
-            InlineKeyboardButton(text="\u26d4 Бан автора", callback_data=f"adm:ban:{ad_id}"),
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"mod:approve:{ad_id}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"mod:reject:{ad_id}"),
         ],
+        [InlineKeyboardButton(text="⛔ Бан автора", callback_data=f"mod:ban:{ad_id}")],
     ])
+
+
+def groups_kb(groups: list[dict]) -> InlineKeyboardMarkup:
+    buttons = []
+    for g in groups:
+        mark = "✅ " if g.get("is_active") else ""
+        buttons.append([
+            InlineKeyboardButton(
+                text=f"{mark}{g['title']}",
+                callback_data=f"setgroup:{g['chat_id']}",
+            )
+        ])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)

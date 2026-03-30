@@ -19,7 +19,7 @@ async def init_db():
                 phone TEXT,
                 media TEXT,
                 content_hash TEXT,
-                status TEXT DEFAULT 'published',
+                status TEXT DEFAULT 'pending',
                 message_id INTEGER,
                 created_at TEXT DEFAULT (datetime('now')),
                 published_at TEXT
@@ -31,6 +31,15 @@ async def init_db():
                 last_ad_at TEXT,
                 ad_count INTEGER DEFAULT 0,
                 is_banned INTEGER DEFAULT 0
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS groups (
+                chat_id INTEGER PRIMARY KEY,
+                title TEXT,
+                topic_id INTEGER,
+                is_active INTEGER DEFAULT 0,
+                added_at TEXT DEFAULT (datetime('now'))
             )
         """)
         await db.commit()
@@ -51,14 +60,14 @@ async def is_duplicate(content_hash: str) -> bool:
 
 async def save_ad(user_id: int, username: str | None, city: str, ad_type: str,
                   category: str, description: str, phone: str,
-                  media: str, content_hash: str, message_id: int | None = None) -> int:
+                  media: str, content_hash: str) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
             """INSERT INTO ads (user_id, username, city, ad_type, category, description,
-                               phone, media, content_hash, message_id, published_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))""",
+                               phone, media, content_hash)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (user_id, username, city, ad_type, category, description,
-             phone, media, content_hash, message_id),
+             phone, media, content_hash),
         )
         await db.execute(
             """INSERT INTO user_activity (user_id, last_ad_at, ad_count)
@@ -141,19 +150,70 @@ async def set_user_ban(user_id: int, banned: bool):
         await db.commit()
 
 
+async def add_group(chat_id: int, title: str):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """INSERT INTO groups (chat_id, title)
+               VALUES (?, ?)
+               ON CONFLICT(chat_id) DO UPDATE SET title = ?""",
+            (chat_id, title, title),
+        )
+        await db.commit()
+
+
+async def remove_group(chat_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM groups WHERE chat_id = ?", (chat_id,))
+        await db.commit()
+
+
+async def get_groups() -> list[dict]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM groups ORDER BY title")
+        return [dict(row) async for row in cursor]
+
+
+async def set_active_group(chat_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("UPDATE groups SET is_active = 0")
+        await db.execute("UPDATE groups SET is_active = 1 WHERE chat_id = ?", (chat_id,))
+        await db.commit()
+
+
+async def set_group_topic(chat_id: int, topic_id: int | None):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE groups SET topic_id = ? WHERE chat_id = ?",
+            (topic_id, chat_id),
+        )
+        await db.commit()
+
+
+async def get_active_group() -> dict | None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM groups WHERE is_active = 1")
+        row = await cursor.fetchone()
+        return dict(row) if row else None
+
+
 async def get_stats() -> dict:
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute("SELECT COUNT(*) FROM ads")
         total = (await cursor.fetchone())[0]
-        cursor = await db.execute("SELECT COUNT(*) FROM ads WHERE status = 'published'")
-        published = (await cursor.fetchone())[0]
-        cursor = await db.execute("SELECT COUNT(*) FROM ads WHERE status = 'deleted'")
-        deleted = (await cursor.fetchone())[0]
+        cursor = await db.execute("SELECT COUNT(*) FROM ads WHERE status = 'approved'")
+        approved = (await cursor.fetchone())[0]
+        cursor = await db.execute("SELECT COUNT(*) FROM ads WHERE status = 'pending'")
+        pending = (await cursor.fetchone())[0]
+        cursor = await db.execute("SELECT COUNT(*) FROM ads WHERE status = 'rejected'")
+        rejected = (await cursor.fetchone())[0]
         cursor = await db.execute("SELECT COUNT(DISTINCT user_id) FROM ads")
         users = (await cursor.fetchone())[0]
         return {
             "total": total,
-            "published": published,
-            "deleted": deleted,
+            "approved": approved,
+            "pending": pending,
+            "rejected": rejected,
             "users": users,
         }
